@@ -222,19 +222,19 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 # MySQL (Local)
 MYSQL_HOST=localhost
 MYSQL_PORT=3306
-MYSQL_USERNAME=tpcc
-MYSQL_PASSWORD=Taurus@123
+MYSQL_USERNAME=your_username
+MYSQL_PASSWORD=your_password
 
 # PostgreSQL (Local)
 POSTGRES_HOST=localhost
 POSTGRES_PORT=5432
-POSTGRES_USERNAME=tpcc
-POSTGRES_PASSWORD=Taurus@123
+POSTGRES_USERNAME=your_username
+POSTGRES_PASSWORD=your_password
 
 # GaussDB (Remote - same instance, different compatibility modes when creating database)
 # GaussDB-M: MySQL Compatibility Mode (dbms: gaussdb_m, dbname: testm)
 # GaussDB-A: Oracle Compatibility Mode (dbms: gaussdb_a, dbname: testa)
-GAUSSDB_HOST=121.37.186.131
-GAUSSDB_PORT=19995
-GAUSSDB_USERNAME=sqlbuilder1
-GAUSSDB_PASSWORD=huawei@123
+GAUSSDB_HOST=your_host
+GAUSSDB_PORT=xxxxx
+GAUSSDB_USERNAME=your_username
+GAUSSDB_PASSWORD=your_password
