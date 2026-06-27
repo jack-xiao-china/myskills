@@ -113,7 +113,7 @@ ENGINE_ATTRIBUTE = 'string'  -- MySQL 8.0+
 - Unique index disallows duplicates (except NULLs)
 - Prefix index: `col_name(length)` for TEXT/BLOB
 - Maximum index length: 3072 bytes (InnoDB)
-- Functional index not supported (use generated column workaround)
+- Functional index: INDEX ((expr)) supported (MySQL 8.0.13+) — see ddl-dml-extended.md
 
 ---
 

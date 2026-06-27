@@ -64,6 +64,15 @@ description: Use when you need GaussDB M-Compatibility (centralized) SQL compati
   - 第 4 章 SQL 语句（4.4.2）：`constraints-ch4-sql-statements.md`
   - 第 4 章函数/类型/转换/表达式/注释（4.5~4.9）：`constraints-ch4-reference.md`
 
+## 目录与索引：兼容性测试层（testing/）
+
+> 兼容性边界测试设计（GaussDB-M vs MySQL），适配 sqlancer GaussDB-M 适配。区别于 pg183/mysql8 的全量 DB 测试，本层聚焦兼容性边界。
+- `testing/README.md` — 兼容性测试层说明（3 层模型 + compat-EC 5 类 + sqlancer 联动）
+- `testing/compat-ec-matrix.md` — compat-EC 矩阵（EC1 完全支持 / EC2 部分支持 / EC3 不支持 / EC4 行为差异 / EC5 替代方案）
+- `testing/compat-factors.md` — 兼容性因子（含 m_format_dev_version s1/s2、sql_mode、lower_case_table_names、ansi_quotes、storage ustore/astore 等 10 因子）
+- `testing/dangerous-combos.md` — 12 个强制必测危险组合（兼容性假阳性源）
+- `testing/known-compat-bugs.md` — 15 条已知兼容性 bug/陷阱（回归种子库）
+
 ## 团队共享参考（不依赖原文引用）
 
 当需要在团队内分享“基础语法范围与关键约束”而不携带原始文档引用时，优先使用：

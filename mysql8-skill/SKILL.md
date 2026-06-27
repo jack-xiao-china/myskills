@@ -132,3 +132,18 @@ This skill is particularly useful for SQLancer-related MySQL work:
 - Validate MySQL-specific expressions and predicates
 - Check MySQL error handling and expected behaviors
 - Compare MySQL behavior with other database targets
+
+## testing/ Directory (Test Design Knowledge Base)
+
+> Bridges syntax (`references/`) with test design. Start from `testing/scenario-generation-guide.md`.
+
+- `testing/README.md` — Four-layer model overview & domain index
+- `testing/scenario-generation-guide.md` — Syntax×factor×EC combination methodology (breadth pairwise + depth full EC), correctness guardrails, end-to-end examples
+- `testing/domains/` — 19 feature domains (storage-engine / innodb-locking / charset-collation / binlog-replication / json / datatypes / indexing / query-optimization / mvcc-concurrency / type-conversion / ddl-dml-concurrency / data-integrity / crash-recovery / privilege / functions-operators / partitioning / compound-statements / catalog-views / connection-lifecycle)
+- `testing/factors/` — 25 cross-domain factors (21 adapted from pg183 + storage-engine / binlog-format / charset-collation / index-type)
+- `testing/equivalence-classes/` — Dual system: `sqlstate-expectation` (MySQL error code double-track: SQLSTATE + MySQL error number, A tolerate/B watch/C tool) + `metamorphic-relations` (MR1–MR18, incl. MySQL-specific MR17 storage-engine / MR18 charset)
+- `testing/version-delta/mysql84-changelog.md` — MySQL 8.0→8.4 feature/behavior changes → test focus
+- `testing/oracle-mapping.md` — MySQL oracle × domain × factor matrix + dangerous combos
+- `testing/ec-generation-strategy.md` — EC→generator sampling (boundary±1/weighted/error-directed/special-value/MR-pair)
+- `testing/coverage-measurement.md` — Coverage measurement (5 dims + mutation score + fuzzer feedback)
+- `testing/known-bugs.md` — 21 known MySQL bug cases (regression seed bank)

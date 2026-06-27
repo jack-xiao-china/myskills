@@ -451,6 +451,8 @@ TRUNCATE othertable CASCADE;
 
 ## See Also
 
-- SELECT-syntax.md (for query syntax)
+- select-syntax.md (for query syntax)
 - transaction-control.md (for transaction handling)
 - table-definition.md (for CREATE TABLE constraints)
+- `../testing/domains/mvcc-concurrency.md` (isolation × DML conflict, ON CONFLICT, FOR UPDATE)
+- `../testing/version-delta/pg18-changelog.md` (MERGE RETURNING OLD/NEW, COPY ON_ERROR)

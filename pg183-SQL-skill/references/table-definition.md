@@ -366,4 +366,7 @@ ALTER TABLE measurements DETACH PARTITION measurements_y2024;
 
 - index-definition.md (for CREATE INDEX)
 - data-modification.md (for INSERT, UPDATE, DELETE)
-- SELECT-syntax.md (for CREATE TABLE AS queries)
+- select-syntax.md (for CREATE TABLE AS queries)
+- `../testing/domains/datatypes.md` (column type equivalence classes & boundaries)
+- `../testing/domains/partitioning.md` (PARTITION BY, ATTACH/DETACH, pruning)
+- `../testing/domains/physical-storage.md` (STORAGE/COMPRESSION, TOAST)

@@ -42,7 +42,7 @@ PostgreSQL 18.3 documentation organizes SQL commands alphabetically. For progres
 ### 2. Data Query Commands (DQL)
 | Command | Purpose | Key Constraints |
 |---------|---------|-----------------|
-| `SELECT` | Query data from tables | See SELECT-syntax.md for details |
+| `SELECT` | Query data from tables | See select-syntax.md for details |
 | `SELECT INTO` | Create table from query result | Creates a new table |
 | `VALUES` | Compute row values | Returns a result set |
 | `FETCH` | Retrieve rows from cursor | Cursor must be opened |
@@ -55,9 +55,9 @@ PostgreSQL 18.3 documentation organizes SQL commands alphabetically. For progres
 | `INSERT` | Insert new rows | Column count must match values |
 | `UPDATE` | Modify existing rows | WHERE clause optional (affects all if omitted) |
 | `DELETE` | Remove rows | WHERE clause optional (deletes all if omitted) |
-| `MERGE` | Insert, update, or delete conditionally | New in PostgreSQL 18 |
+| `MERGE` | Insert, update, or delete conditionally | Since PG15; enhanced in PG18 (RETURNING OLD/NEW, WHEN NOT MATCHED BY SOURCE) |
 | `COPY` | Transfer data | File permissions required |
-| `TRUNCATE` | Empty table | Faster than DELETE, cannot be rolled back |
+| `TRUNCATE` | Empty table | Faster than DELETE, transaction-safe (rolls back if tx aborts), not MVCC-safe |
 
 ### 4. Schema Definition Commands (DDL)
 | Category | Commands |
@@ -318,13 +318,34 @@ When using this skill:
 
 ## See Also
 
-### references/ Directory (Detailed Syntax by Category)
-- `SELECT-syntax.md` - Data Query Language (SELECT, VALUES, TABLE)
-- `transaction-control.md` - Transaction control commands (BEGIN, COMMIT, ROLLBACK, SAVEPOINT, etc.)
-- `data-modification.md` - Data modification commands (INSERT, UPDATE, DELETE, MERGE, COPY, TRUNCATE)
-- `table-definition.md` - Table definition commands (CREATE TABLE, ALTER TABLE, DROP TABLE, CREATE TABLE AS)
-- `index-definition.md` - Index definition commands (CREATE INDEX, ALTER INDEX, DROP INDEX, REINDEX)
-- `security-access.md` - Security/access commands (GRANT, REVOKE, CREATE ROLE, ALTER ROLE, DROP ROLE)
-- `maintenance.md` - Maintenance commands (ANALYZE, VACUUM, REINDEX, CLUSTER, CHECKPOINT)
-- `type-definition.md` - Data type definition commands (CREATE TYPE, ALTER TYPE, DROP TYPE, CREATE DOMAIN, ALTER DOMAIN, DROP DOMAIN, CREATE CAST, DROP CAST)
-- `object-definition.md` - Object definition commands (CREATE FUNCTION, CREATE PROCEDURE, CREATE AGGREGATE, CREATE OPERATOR, CREATE TRIGGER, CREATE RULE, CREATE COLLATION and their ALTER/DROP variants)
+### references/ Directory (Detailed Syntax by Category) — 20 files, 183/183 commands covered
+- `select-syntax.md` - Data Query Language (SELECT, SELECT INTO, VALUES, EXPLAIN)
+- `transaction-control.md` - Transaction control (BEGIN, COMMIT, ROLLBACK, SAVEPOINT, ABORT, END, SET CONSTRAINTS, two-phase)
+- `data-modification.md` - Data modification (INSERT, UPDATE, DELETE, MERGE, COPY, TRUNCATE)
+- `table-definition.md` - Table DDL (CREATE/ALTER/DROP TABLE, CREATE TABLE AS)
+- `view-sequence.md` - Relation DDL (CREATE/ALTER/DROP VIEW, MATERIALIZED VIEW, REFRESH, SEQUENCE)
+- `index-definition.md` - Index DDL (CREATE/ALTER/DROP INDEX, REINDEX)
+- `type-definition.md` - Type DDL (CREATE/ALTER/DROP TYPE, DOMAIN, CAST)
+- `object-definition.md` - Object DDL (FUNCTION/PROCEDURE/AGGREGATE/ROUTINE/OPERATOR/OPERATOR CLASS+FAMILY/TRIGGER/RULE/COLLATION/CONVERSION/TRANSFORM and ALTER/DROP)
+- `security-access.md` - Security (GRANT, REVOKE, ROLE/USER/GROUP, POLICY, ALTER DEFAULT PRIVILEGES, SECURITY LABEL)
+- `maintenance.md` - Maintenance (ANALYZE, VACUUM, REINDEX, CLUSTER, CHECKPOINT, LOCK)
+- `database-admin.md` - Database admin (CREATE/ALTER/DROP DATABASE, SCHEMA, TABLESPACE, STATISTICS, COMMENT)
+- `session-environment.md` - Session (SET, RESET, SHOW, SET ROLE, SET SESSION AUTHORIZATION, LISTEN, NOTIFY, UNLISTEN, DISCARD, LOAD)
+- `cursor.md` - Cursor (DECLARE, CLOSE, FETCH, MOVE)
+- `prepared-statement.md` - Prepared statements (PREPARE, EXECUTE, DEALLOCATE)
+- `procedural.md` - Procedural (CALL, DO)
+- `foreign-data.md` - Foreign data (FDW, SERVER, FOREIGN TABLE, USER MAPPING, IMPORT FOREIGN SCHEMA)
+- `replication.md` - Replication (CREATE/ALTER/DROP PUBLICATION, SUBSCRIPTION)
+- `text-search.md` - Text search (CREATE/ALTER/DROP TEXT SEARCH CONFIGURATION/DICTIONARY/PARSER/TEMPLATE)
+- `extension-system.md` - Extension/system (EXTENSION, EVENT TRIGGER, ACCESS METHOD, LANGUAGE, ALTER LARGE OBJECT)
+- `system-admin.md` - System admin (ALTER SYSTEM, REASSIGN OWNED, DROP OWNED)
+
+### testing/ Directory (Test Design Knowledge Base)
+> Bridges syntax (references/) with test design. Start from `testing/scenario-generation-guide.md`.
+- `testing/README.md` - Four-layer model overview & domain index
+- `testing/domains/` - 20 behavior domains + 1 index (mvcc-concurrency): 13 doc-driven + 4 risk-driven (query-optimization / crash-recovery / ddl-dml-concurrency / data-integrity) + 3 mvcc split (transaction-isolation / locking-deadlock / concurrent-write-conflict) + catalog-views
+- `testing/factors/` - 21 cross-domain factors (8 original + P0 five: data-volume / data-distribution / statement-complexity / transaction-state / input-validity + P2 six: numeric-precision / text-encoding / timestamp-timezone / lock-mode / predicate-shape / join-shape + concurrency-degree + schema-evolution)
+- `testing/equivalence-classes/` - 2 files: `sqlstate-expectation.md` (SQLSTATE A tolerate / B watch / C tool) + `metamorphic-relations.md` (MR1–MR16)
+- `testing/cross-cutting/error-codes.md` - SQLSTATE classification master table (cross-cutting layer)
+- `testing/version-delta/pg18-changelog.md` - PG18 feature/behavior changes → test focus
+- Execution design bridges (root-level strategy files): `scenario-generation-guide.md` + `oracle-mapping.md` + `ec-generation-strategy.md` + `coverage-measurement.md` + `known-bugs.md`

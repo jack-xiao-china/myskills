@@ -2,123 +2,125 @@
 
 > 说明：本文件用于锁定 `4.4.2 SQL 语句` 的覆盖范围与定位信息（章节号 + 目录页码），避免 skill 越界。
 >
-> 语句级“必须/禁止/暂不支持/差异点”的约束需要逐条阅读每个语句条目正文后再抽取；抽取后应补充到本文件对应语句节点下，并附页码引用（仍不粘贴语法正文）。
+> 语句级"必须/禁止/暂不支持/差异点"的约束需要逐条阅读每个语句条目正文后再抽取；抽取后应补充到本文件对应语句节点下，并附页码引用（仍不粘贴语法正文）。
+>
+> **进度**：全部 88 条语句已升级为逐语句兼容性约束（支持状态 + 关键差异 + 替代方案 + 页码引用）。A–D 段来源为手册 `docs/gaussdb-sql-M-compatibility-guide-2026.pdf` 4.4.2.6–4.4.2.9 正文（pdftotext UTF-8 抽取）；R–V 段已从权威 UTF-8 全量源 `.claude/tmp/gaussm_full.txt`（4.4.2.15–4.4.2.19，p329–p394）重新核实改写；E–P 段亦已逐语句升级完成。
 
 ## 4.4.2 SQL 语句（目录页码：p112）
 
 ### A（目录页码起点：p120）
-- ALTER AUDIT POLICY（p120）
-- ALTER DATABASE（p122）
-- ALTER EXTENSION（p124）
-- ALTER GROUP（p126）
-- ALTER INDEX（p127）
-- ALTER RESOURCE LABEL（p129）
-- ALTER ROLE（p130）
-- ALTER SCHEMA（p132）
-- ALTER SEQUENCE（p134）
-- ALTER SESSION（p135）
-- ALTER TABLE（p137）
-- ALTER TABLE PARTITION（p154）
-- ALTER TABLE SUBPARTITION（p163）
-- ALTER USER（p167）
-- ALTER VIEW（p168）
-- ANALYZE（p170）
+- **ALTER AUDIT POLICY**（p120）：扩展（MySQL无对应）— GaussDB 统一审计策略 DDL，需 POLADMIN/SYSADMIN 权限并开启 GUC `enable_security_policy`；MySQL 无等价语句。替代方案：无（MySQL 需用企业审计插件）。
+- **ALTER DATABASE**（p122）：部分支持 — M-Compatibility 中 DATABASE 与 SCHEMA 同义；仅支持 CHARSET/COLLATE 与 `OWNER TO`，不支持 MySQL 的 ENCRYPTION 等子句；改系统模式（pg_catalog/sys）所有者需初始用户且 `allow_system_table_mods=on`。替代方案：无。
+- **ALTER EXTENSION**（p124）：扩展且用户不可用 — 手册明确"当前不支持用户使用此语法，内部使用"，需 `support_extended_features=true`；MySQL 无 extension 概念。替代方案：无。
+- **ALTER GROUP**（p126）：扩展（MySQL无对应）— 非 SQL 标准语法，不推荐使用；`ADD/DROP USER` 等效 GRANT/REVOKE，`RENAME TO` 等效 ALTER ROLE RENAME。替代方案：用 GRANT/REVOKE 与 ALTER ROLE。
+- **ALTER INDEX**（p127）：部分支持 — 仅支持 `RENAME TO`/`UNUSABLE`/`RENAME PARTITION`；不支持 MySQL 的 INVISIBLE/VISIBLE 可见性控制及 ALGORITHM/LOCK；大量不可见索引影响 DML 性能。替代方案：索引重建用 REINDEX。
+- **ALTER RESOURCE LABEL**（p129）：扩展（MySQL无对应）— GaussDB 资源标签 DDL，需 poladmin/sysadmin；资源类型限 TABLE/COLUMN/SCHEMA/VIEW/FUNCTION。替代方案：无。
+- **ALTER ROLE**（p130）：部分支持 — 选项为 GaussDB 角色属性（SYSADMIN/POLADMIN/AUDITADMIN 等），与 MySQL 角色模型不互通；不允许修改 PGUSER 属性。替代方案：MySQL 侧用 CREATE ROLE/SET ROLE。
+- **ALTER SCHEMA**（p132）：部分支持 — DATABASE 与 SCHEMA 同义；仅支持 `OWNER TO` 与 CHARSET/COLLATE；系统模式改名需 `allow_system_table_mods=on`。替代方案：无。
+- **ALTER SEQUENCE**（p134）：扩展（MySQL无对应）— 仅支持 MAXVALUE/CACHE/OWNED BY/OWNER TO，不支持 START/INCREMENT/MINVALUE/RESTART；MAXVALUE 不可在事务/函数/存储过程中使用，修改后清空所有会话 cache。替代方案：删除重建并用 setval 恢复值。
+- **ALTER SESSION**（p135）：扩展（Oracle/PG 风格，MySQL无对应）— `SET TRANSACTION` 前须先 START TRANSACTION 否则事务立即结束；READ UNCOMMITTED 实际行为等同 READ COMMITTED。替代方案：会话参数用 SET，事务用 START TRANSACTION。
+- **ALTER TABLE**（p137）：部分支持 — 列级 `REFERENCES` 实际不生效（仅表级 FOREIGN KEY 生效）；CASCADE 在 `m_format_dev_version='s1'+` 仅语法支持不生效；不支持修改 ORIENTATION 与分区表 TABLESPACE；`ON UPDATE` 仅支持 TIMESTAMP/DATETIME 列且精度须一致、分区键不支持；不支持 DEFAULT 含 nextval() 的新列；虚拟生成列需 s2 且不支持建索引/被外键引用/作分区键；DROP COLUMN 非物理删除需 VACUUM 回收；AUTO_INCREMENT 上限 2^127-1。替代方案：列级外键改表级；DROP COLUMN 后 VACUUM。
+- **ALTER TABLE PARTITION**（p154）：部分支持 — 不支持添加/切割/合并哈希分区，间隔/哈希分区不支持添加分区；分区数上限 1048575；删/切/合/清/交换分区使 Global 索引失效需 `UPDATE GLOBAL INDEX` 或 `enable_gpi_auto_update=on`；USTORE 表事务块内不支持 MERGE PARTITIONS；EXCHANGE 不支持二级分区表交换一级分区。替代方案：唯一索引致交换失败时用中间表方式。
+- **ALTER TABLE SUBPARTITION**（p163）：部分支持 — SUBPARTITION 仅支持 HASH/KEY 且不支持添加/删除/切割/合并 HASH/KEY 分区；二级分区组合仅 4 种（Range-Hash/Range-Key/List-Hash/List-Key）；分区键各仅 1 列且不支持表达式；叶子分区数上限 1048575。替代方案：结构调整走分区级 SPLIT/MERGE 或重建表。
+- **ALTER USER**（p167）：部分支持 — 修改的会话参数仅下次会话生效；option 为 GaussDB 角色属性（SYSADMIN/AUDITADMIN 等）非 MySQL 语义；密码≥8 位且须含四类中三类；不允许修改 PGUSER。替代方案：无。
+- **ALTER VIEW**（p168）：部分支持 — 禁止修改不可更新视图的列名/列类型/删列；`SET/DROP DEFAULT` 无实际意义；修改查询定义实为 CREATE OR REPLACE VIEW；三权分立开启时系统管理员不能改视图模式/属主。替代方案：改用 CREATE OR REPLACE VIEW。
+- **ANALYZE**（p170）：部分支持 — 非临时表不能在匿名块/事务块/函数/存储过程内执行；仅支持行存表；不收集无法比较的列（如 cursor）；多列统计关闭 `enable_functional_dependency` 时每组≤32 列、开启时≤4 列；PARTITION 后须为一级分区名。替代方案：无。
 
 ### B（目录页码起点：p173）
-- BEGIN（p173）
+- **BEGIN**（p173）：部分支持 — SERIALIZABLE 隔离级别等价于 REPEATABLE READ（功能不支持），READ UNCOMMITTED 行为等同 READ COMMITTED；首个数据修改语句执行后不能再设隔离级别。替代方案：用 REPEATABLE READ 代替 SERIALIZABLE。
 
 ### C（目录页码起点：p174）
-- CLEAN CONNECTION（p174）
-- CHECKPOINT（p176）
-- COMMENT（p176）
-- COMMIT（p178）
-- COPY（p179）
-- CREATE AUDIT POLICY（p186）
-- CREATE DATABASE（p188）
-- CREATE EXTENSION（p190）
-- CREATE FUNCTION（p191）
-- CREATE GROUP（p197）
-- CREATE INDEX（p198）
-- CREATE RESOURCE LABEL（p205）
-- CREATE ROLE（p207）
-- CREATE SCHEMA（p211）
-- CREATE SEQUENCE（p212）
-- CREATE TABLE（p214）
-- CREATE TABLE PARTITION（p232）
-- CREATE TABLE SUBPARTITION（p246）
-- CREATE TABLE SELECT（p257）
-- CREATE USER（p269）
-- CREATE VIEW（p271）
+- **CLEAN CONNECTION**（p174）：扩展（MySQL无对应）— 不支持指定节点（COORDINATOR/NODE），仅支持 TO ALL；仅 force 模式可清理正在使用的正常连接。替代方案：MySQL 用 KILL <connection_id>。
+- **CHECKPOINT**（p176）：扩展（MySQL无对应）— 仅系统管理员和运维管理员可调用；强制立即检查，间隔由 gs_guc 参数（checkpoint_segments/checkpoint_timeout）控制。替代方案：无（MySQL 由 InnoDB redo log 自治）。
+- **COMMENT**（p176）：扩展 — 采用 PG 风格 `COMMENT ON ... IS 'text'`，与 MySQL 内联 COMMENT 子句不兼容；注释无安全机制任何用户可查看；`COMMENT ON ROLE` 仅系统管理员可对系统管理员角色执行。替代方案：用 COMMENT ON 替代 MySQL 内联 COMMENT。
+- **COMMIT**（p178）：部分支持 — 执行者须为事务创建者或系统管理员，且创建与提交可不在同一会话（跨会话提交为 GaussDB 特有）；无 MySQL 的 COMMIT AND CHAIN。替代方案：无。
+- **COPY**（p179）：扩展（MySQL 用 LOAD DATA/SELECT INTO OUTFILE）— 服务端 COPY FROM/TO FILENAME 受 `enable_copy_server_files` 控制，需 SYSADMIN 或 `gs_role_copy_files` 角色，默认禁止访问配置/密钥/证书/审计日志；`safe_data_path` 限制路径；仅用于表不能用于视图；COPY FROM 不支持导入预处理。替代方案：普通用户用 gsql `\copy` 客户端命令；需预处理时先入临时表再 SQL 运算。
+- **CREATE AUDIT POLICY**（p186）：扩展（MySQL无对应）— GaussDB 统一审计策略 DDL，需 poladmin/sysadmin 与 `enable_security_policy=on`；策略名≤63 字符。替代方案：无（MySQL 需审计插件）。
+- **CREATE DATABASE**（p188）：部分支持 — DATABASE 与 SCHEMA 同义（实际创建 schema 而非独立库）；仅支持 CHARSET/COLLATE，不支持 ENCRYPTION；事务中不支持创建；模式名不能以 pg_/gs_role_ 开头。替代方案：无。
+- **CREATE EXTENSION**（p190）：扩展且用户不可用 — 手册明确"当前不支持用户使用此语法"，需 `enable_extension=true`；MySQL 无 extension 概念。替代方案：无。
+- **CREATE FUNCTION**（p191）：部分支持且标注内部使用 — 采用 PG 特性（IMMUTABLE/STABLE/VOLATILE/SHIPPABLE/LEAKPROOF/STRICT/AUTHID），不支持 MySQL 的 DETERMINISTIC/READS SQL DATA/MODIFIES SQL DATA；不支持仅形参名/返回类型/默认值不同的重载；OUT 参数函数不能在 SQL/SELECT INTO 中调用（需 `behavior_compat_options='proc_outparam_override'`）；internal 函数需 sysadmin。替代方案：OUT 参数生效需开 proc_outparam_override；DEFINER 权限需 `plsql_security_definer`。
+- **CREATE GROUP**（p197）：扩展（MySQL无对应）— 为 CREATE ROLE 别名，非 SQL 标准不推荐使用；option 为 GaussDB 角色属性集。替代方案：用 CREATE ROLE。
+- **CREATE INDEX**（p198）：部分支持 — 仅支持 USING BTREE/UBTREE，不支持 FULLTEXT/SPATIAL/HASH；分区表 GLOBAL 索引不支持表达式索引且仅 B-tree；索引列普通表≤32、GLOBAL≤31；函数/操作符须 immutable；tablespace 须在非 M-Compatibility 库创建。替代方案：FULLTEXT/SPATIAL/HASH 无直接替代。
+- **CREATE RESOURCE LABEL**（p205）：扩展（MySQL无对应）— GaussDB 资源标签 DDL，需 POLADMIN/SYSADMIN；资源类型限 TABLE/COLUMN/SCHEMA/VIEW/FUNCTION；标签名≤63 字符。替代方案：无。
+- **CREATE ROLE**（p207）：部分支持 — 角色默认无登录权限（NOLOGIN）；option 为 GaussDB 属性（SYSADMIN/CONNECTION LIMIT/VALID UNTIL 等），非 MySQL 的 NONE/COMMENT；强制 PASSWORD/IDENTIFIED BY，密码≥8 位含四类中三类；USER GROUP 暂不支持，DEFAULT TABLESPACE/PROFILE 被忽略，PGUSER 仅前向兼容。替代方案：需登录账户用 CREATE USER。
+- **CREATE SCHEMA**（p211）：完全兼容 — 与 CREATE DATABASE 同义，仅支持 CHARSET/COLLATE；模式名不能以 pg_/gs_role_ 开头。替代方案：无。
+- **CREATE SEQUENCE**（p212）：扩展（MySQL无对应）— PG 风格序列，MySQL 用 AUTO_INCREMENT；支持 INCREMENT BY/MINVALUE/MAXVALUE/START WITH/CACHE/[NO]CYCLE/OWNED BY；默认最大值 2^63-1；不建议同时定义 cache 与 max/minvalue（产生空洞）；OWNED BY 不自动产生自增。替代方案：MySQL 自增用 AUTO_INCREMENT。
+- **CREATE TABLE**（p214）：部分支持 — ENGINE/ROW_FORMAT 语法不报错但实际不生效；不支持 WITH(ORIENTATION=column)（仅行存）；compress_mode(DICTIONARY) 不可用；tablespace 须在非 M-Compatibility 库创建；ustore 表不支持建 btree 索引；列级 REFERENCES 在 s1+ 不生效；ON UPDATE now_expr 仅 TIMESTAMP/DATETIME 且精度须一致、分区键不支持；生成列缺省 STORED，s2 时缺省 VIRTUAL；AUTO_INCREMENT≤2^127-1；CHECK 中 <>NULL/!=NULL 无效须改 IS NOT NULL。替代方案：删 ENGINE 依赖；精度行为用 enable_precision_decimal。
+- **CREATE TABLE PARTITION**（p232）：部分支持 — 哈希分区仅支持单列分区键；分区数上限 1048575；不支持 BLOB/TEXT/BIT 等作分区键；RANGE VALUES LESS THAN 分区键≤16 列，START END 仅 1 列且不可与 VALUES LESS THAN 混用；LIST 每分区键值≤64；partition_options 的 ENGINE 无实际作用；指定分区不能走全局索引扫描；并发 UPDATE/DELETE 可能出错建议串行。替代方案：PARTITION FOR(values) 用强制类型转换避免隐式转换。
+- **CREATE TABLE SUBPARTITION**（p246）：部分支持 — 二级分区组合仅 4 种（Range-Hash/Range-Key/List-Hash/List-Key），不支持 Range-Range 等；两个分区键各仅 1 列且不支持表达式；叶子分区数≤1048575；仅支持行存，不支持 cluster/密态/账本；ENGINE/ROW_FORMAT 实际不生效。替代方案：其他组合需重设计或退化为单层分区。
+- **CREATE TABLE SELECT**（p257）：部分支持 — 不支持创建分区表；不支持 REPLACE/IGNORE；不支持 WITH(ORIENTATION=column) 与 PREPARE 嵌套；ENGINE/ROW_FORMAT 不生效；SELECT 列非直接表列时默认允许 NULL 无默认值；表达式/函数/UNION 列需开 enable_precision_decimal 否则报错。替代方案：开 enable_precision_decimal 支持表达式列；否则仅复制直接表列。
+- **CREATE USER**（p269）：扩展 — 语法为 GaussDB 形态（option 为 CREATE ROLE 风格属性），与 MySQL CREATE USER/GRANT 体系差异显著；默认带 LOGIN 权限并自动创建同名 SCHEMA；用户名≤63 字符；密码≥8 位含四类中三类；不支持 MySQL 的 IDENTIFIED WITH plugin。替代方案：参数参考 CREATE ROLE；后续用 ALTER USER。
+- **CREATE VIEW**（p271）：部分支持 — view_option 仅支持 security_barrier，无 MySQL 的 DEFINER/SQL SECURITY/ALGORITHM；不开启 enable_precision_decimal 时 BINARY/VARCHAR/TIME 等类型在 query 中不允许函数/操作符计算；分区表分区子句会固化分区 OID，后续 DROP/SPLIT/MERGE 致视图不可用；可更新视图不得含 DISTINCT/GROUP BY/HAVING/LIMIT/UNION/聚集/窗口/集合返回函数。替代方案：开 enable_precision_decimal 以支持类型计算；分区变更后重建视图。
 
 ### D（目录页码起点：p275）
-- DROP AUDIT POLICY（p276）
-- DEALLOCATE（p276）
-- DELETE（p277）
-- DESCRIBE（p282）
-- DO（p284）
-- DROP DATABASE（p284）
-- DROP EXTENSION（p285）
-- DROP FUNCTION（p286）
-- DROP GROUP（p288）
-- DROP INDEX（p288）
-- DROP OWNED（p290）
-- DROP PREPARE（p290）
-- DROP RESOURCE LABEL（p291）
-- DROP ROLE（p292）
-- DROP SCHEMA（p293）
-- DROP SEQUENCE（p294）
-- DROP TABLE（p294）
-- DROP USER（p295）
-- DROP VIEW（p297）
+- **DROP AUDIT POLICY**（p276）：扩展（MySQL无对应）— 需 POLADMIN/SYSADMIN 或初始用户；支持 IF EXISTS（不存在发 NOTICE）。替代方案：无。
+- **DEALLOCATE**（p276）：支持 — `{DEALLOCATE|DROP} PREPARE name` 与 MySQL 基本一致；会话结束自动清理。替代方案：无。
+- **DELETE**（p277）：部分支持 — 多表删除暂不支持对视图进行；STREAM 子查询的 DELETE 不支持删行同时 UPDATE；IGNORE 升级观察期不支持；多表 USING 匹配规则受 `m_format_dev_version='s2'` 影响；视图删除有较多约束（不含 DISTINCT/GROUP BY/HAVING/LIMIT/集合运算/聚集/窗口）。替代方案：删全表用 TRUNCATE。
+- **DESCRIBE**（p282）：支持 — 作为 SHOW COLUMNS 快捷键，输出 Field/Type/Null/Key/Default/Extra 六列，与 MySQL DESC 一致；支持 %/_ 通配。替代方案：无。
+- **DO**（p284）：扩展（MySQL无对应）— 手册标注仅内部工具使用；PG 风格匿名代码块，仅支持 plpgsql，不受信任语言需 USAGE 或 sysadmin。替代方案：无。
+- **DROP DATABASE**（p284）：部分支持 — DATABASE 与 SCHEMA 同义（删库即删模式）；除初始用户/运维管理员外无法 DROP 运维管理员的 DATABASE；勿删 pg_temp/pg_toast_temp 开头模式。替代方案：无。
+- **DROP EXTENSION**（p285）：不支持（用户层）— 手册明确"当前不支持用户使用此语法"，内部使用；PG 风格语法支持 IF EXISTS/CASCADE|RESTRICT。替代方案：无。
+- **DROP FUNCTION**（p286）：不支持（用户层）— 标注内部使用不支持用户使用；涉及临时表的函数无法用此删除；PG 风格支持参数签名与 CASCADE|RESTRICT（MySQL 无）。替代方案：无。
+- **DROP GROUP**（p288）：扩展（MySQL无对应）— 为 DROP ROLE 别名，管理工具封装不建议用户直接使用。替代方案：用 DROP ROLE。
+- **DROP INDEX**（p288）：扩展 — 在 MySQL 基础上扩展 PG 风格 CONCURRENTLY（仅一个索引、不支持 CASCADE、不可在事务内）与 CASCADE|RESTRICT；全局临时表已初始化后其他会话无法删其索引。替代方案：无。
+- **DROP OWNED**（p290）：扩展（MySQL无对应）— PG 风格撤销角色权限；CASCADE 可能递归删除他人对象；角色拥有的数据库/表空间不会被移除。替代方案：无。
+- **DROP PREPARE**（p290）：支持 — 与 DEALLOCATE 同义，行为与 MySQL DROP PREPARE 一致。替代方案：用 DEALLOCATE PREPARE。
+- **DROP RESOURCE LABEL**（p291）：扩展（MySQL无对应）— 需 POLADMIN/SYSADMIN 或初始用户；支持 IF EXISTS 与批量删除。替代方案：无。
+- **DROP ROLE**（p292）：扩展（MySQL无对应）— PG 风格，MySQL 用 DROP USER；支持 IF EXISTS（发 NOTICE）与批量。替代方案：用 DROP USER。
+- **DROP SCHEMA**（p293）：支持 — 语法与 MySQL DROP SCHEMA/DATABASE 基本一致，不支持 CASCADE|RESTRICT（与 PG 不同）；勿删 pg_temp/pg_toast_temp 开头模式。替代方案：无。
+- **DROP SEQUENCE**（p294）：扩展（MySQL无对应）— PG 风格，MySQL 无原生序列；支持 IF EXISTS/CASCADE|RESTRICT。替代方案：无。
+- **DROP TABLE**（p294）：部分支持 — 含 PURGE（物理删除）；CASCADE|RESTRICT 在 `m_format_dev_version='s1'+` 仅语法支持不生效（存在视图依赖仍报错）。替代方案：先手动删依赖对象再 DROP TABLE。
+- **DROP USER**（p295）：部分支持 — 扩展 PG 风格 CASCADE|RESTRICT（MySQL 无）；须 CASCADE 级联删除依赖对象；受 `enable_kill_query` 影响（on 时 kill 锁定线程，off 时等待）；不支持跨数据库级联删除；删用户同时删同名 schema。替代方案：跨库依赖先手动清理；设 enable_kill_query=on。
+- **DROP VIEW**（p297）：部分支持 — 扩展 PG 风格 CASCADE|RESTRICT；CASCADE|RESTRICT 在 `m_format_dev_version='s1'+` 仅语法支持不生效（不级联删依赖视图）。替代方案：先手动删依赖视图。
 
 ### E（目录页码起点：p297）
-- EXECUTE（p297）
-- EXPDP PLUGGABLE DATABASE（p298）
-- EXPLAIN（p299）
+- **EXECUTE**（p297）：支持 — 语法仅 `EXECUTE name;`，执行当前会话先前由 PREPARE 创建的预备语句；预备语句只在会话生命期内存在。差异：不提供 MySQL 的 `EXECUTE name USING @var,...` 参数绑定形式（M-Compatibility 的 PREPARE 为 `PREPARE name FROM string`，string 为字面字符串，无占位符）；若 PREPARE 声明了参数则传入 EXECUTE 的参数集必须类型兼容否则报错。替代方案：无。
+- **EXPDP PLUGGABLE DATABASE**（p298）：扩展（MySQL无对应）— PDB 级专有语法，导出 PDB 的全部物理文件到 `LOCATION = 'directory'` 指定目录。注意事项：手册明确该语法"用于细粒度备份恢复，由备份恢复工具调用，直接调用可能提示目录不存在等报错，不推荐用户直接调用该 SQL"；示例需先 `\c <pdb>` 切换至目标 PDB 后执行。非 MySQL 兼容语义。替代方案：无。
+- **EXPLAIN**（p299）：部分支持 — 兼容 MySQL/PG 双语法形式（`EXPLAIN [(option,...)] statement` 与 `EXPLAIN {[ANALYZE][VERBOSE]} statement`）。注意事项：集中式模式下 `DETAIL`/`NODES`/`NUM_NODES` 为分布式功能被禁用，使用会报 `unrecognized EXPLAIN option "nodes"/"num_nodes"`（DETAIL 亦属分布式）；指定 `ANALYZE` 选项时语句会被实际执行，分析 INSERT/UPDATE/DELETE/EXECUTE 又不想改数据时须置于事务中 `START TRANSACTION; EXPLAIN ANALYZE ...; ROLLBACK;`。替代方案：无。
 
 ### G（目录页码起点：p305）
-- GRANT（p305）
+- **GRANT**（p305）：部分支持 — 覆盖表/列/序列([LARGE] SEQUENCE)/DATABASE/SCHEMA/角色 ADMIN/ANY 系列授权。注意事项：`WITH GRANT OPTION` 不允许赋予 PUBLIC（手册明确为 M-Compatibility 特有属性）；ANY 权限（CREATE/ALTER/DROP/SELECT/INSERT/UPDATE/DELETE ANY TABLE/SEQUENCE/INDEX）亦不允许赋予 PUBLIC 或从 PUBLIC 回收，且仅对授权所在数据库内对象有效，需 `WITH ADMIN OPTION` 才可再授予；新增 TRUNCATE/COMMENT/INDEX/VACUUM/ALTER/DROP 等权限项（非 MySQL 语义）；`GRANT ON DATABASE` 受 GUC `m_format_behavior_compat_options=grant_database_nomapping` 控制——未开启时映射为 `GRANT ON SCHEMA` 且仅支持 SCHEMA 支持的语法选项，开启后解耦；系统权限（SYSADMIN 等）无法被角色/USER 继承也无法授予 PUBLIC，仅 `GRANT ALL PRIVILEGES` 可授/撤 SYSADMIN。替代方案：无。
 
 ### I（目录页码起点：p312）
-- IMPDP PLUGGABLE DATABASE RECOVER（p312）
-- INSERT（p313）
+- **IMPDP PLUGGABLE DATABASE RECOVER**（p312）：扩展（MySQL无对应）— PDB 级专有语法 `IMPDP PLUGGABLE DATABASE RECOVER;`，执行 PDB 导入的修复阶段。注意事项：手册明确"用于细粒度备份恢复，由备份恢复工具调用，不推荐用户直接调用该 SQL"；示例前置条件为先用系统管理员连 postgres 调 `resource_manager` 系列接口分配资源计划指令，再 `ALTER PLUGGABLE DATABASE <pdb> OPEN`，然后 `\c <pdb>` 切入目标 PDB 执行。非 MySQL 兼容语义。替代方案：无。
+- **INSERT**（p313）：部分支持 — 支持 IGNORE/PARTITION/视图插入/ON DUPLICATE KEY UPDATE/`/*+ plan_hint */`。注意事项：IGNORE 将部分 ERROR 降级为 WARNING 并将无效值调为最接近值（覆盖破坏 NOT NULL 约束、唯一键冲突、值无法匹配分区、指定分区不匹配、子查询返回多行、宽松 sql_mode 场景）；ON DUPLICATE KEY UPDATE 中 `VALUES(column_name)` 仅在该子句内使用，`expression` 不支持子查询表达式，多列更新引用前字段须开 GUC `m_format_dev_version='s2'`（s2 后引用前字段用更新后值且同字段可多次修改）；生成列不能直接写值仅可指定 DEFAULT；视图插入有 10 条约束（仅直接引用基表用户列的列可插入、须至少一个可更新列、顶层禁 DISTINCT/GROUP BY/HAVING/LIMIT/OFFSET/UNION/EXCEPT、目标列禁聚集/窗口/集合返回函数 array_agg/json_agg/generate_series、禁 ON DUPLICATE KEY UPDATE、多表连接视图一次只插一张基表、连接视图插入列禁引用非保留键表列、禁对系统视图插入）。替代方案：删全表用 TRUNCATE。
 
 ### L（目录页码起点：p320）
-- LOAD DATA（p320）
-- LOCK（p324）
+- **LOAD DATA**（p320）：部分支持 — 将文件数据导入表，需表的 INSERT 和 DELETE 权限。注意事项：受 GUC `enable_copy_server_files` 控制——关闭时仅初始用户可执行，开启时允许 SYSADMIN 或继承 `gs_role_copy_files` 角色的用户执行，且默认禁止对配置/密钥/证书/审计日志文件执行；普通用户路径受 GUC `safe_data_path` 约束（须为其子路径，未设置则不拦截）；只能用于表不能用于视图；`LOCAL` 行为受 GUC `m_format_behavior_compat_options=enable_load_data_remote_transmission` 控制——开启时从客户端环境导入（需服务端与 JDBC/ODBC 驱动 505.2.1+），不开启时仍从服务端导入；冲突时指定 `LOCAL` 与指定 `IGNORE` 行为一致（跳过冲突行），`REPLACE` 与 `IGNORE` 均为独立可选参数（REPLACE 替换冲突行）；文件字段数小于表列数时指定 LOCAL/IGNORE 为剩余列赋默认值否则报错；bit 类型与 COPY TO 配合可能有准确性问题，须与 SELECT INTO OUTFILE 配合。替代方案：无。
+- **LOCK**（p324）：部分支持 — `LOCK [TABLE|TABLES] tbl_name [lock_type] [, ...] [NOWAIT]`。注意事项：lock_type 仅支持 `READ`/`WRITE`/`IN ACCESS SHARE MODE` 三种，`ROW SHARE`/`ROW EXCLUSIVE`/`SHARE UPDATE EXCLUSIVE`/`SHARE ROW EXCLUSIVE`/`EXCLUSIVE` 等模式不可通过 LOCK TABLE 申请（手册明确"暂不支持"）；`LOCK TABLE` 只在事务块内部有用，事务块外的 LOCK TABLE 报错，锁在事务结束时自动释放；未声明锁模式时缺省为最严格的 `WRITE`；无 `UNLOCK TABLE` 命令（不支持，锁随事务结束释放）；未开 `xc_maintenance_mode` 时对系统表申请 WRITE 级锁将报错；支持 `NOWAIT` 无法立即获锁时返回错误而非等待。替代方案：释放锁用 COMMIT/ROLLBACK。
 
 ### P（目录页码起点：p326）
-- PREPARE（p326）
-- PURGE（p328）
+- **PREPARE**（p326）：支持 — 仅支持 MySQL 兼容形式 `PREPARE name FROM string`，string 为预备 SQL 字符串。注意事项：不支持创建同名的 PREPARE 语句；string 中不支持使用用户变量 `@var_name`；string 仅限指定语句类型（SELECT/INSERT/UPDATE/DELETE/ALTER[SCHEMA|DATABASE|TABLE|VIEW|INDEX|USER]/CREATE[TABLE|USER|SCHEMA|DATABASE|INDEX|VIEW]/DROP[TABLE|VIEW|INDEX|SCHEMA|DATABASE|USER]/GRANT/REVOKE/COMMIT/TRUNCATE TABLE/SET），其中 ALTER SCHEMA|DATABASE 仅支持改字符集字符序不支持改所有者；预备语句在会话期间一直存在，事务回滚不会删除，只能显式 DEALLOCATE 或会话结束自动删除；不支持 PG 风格 `PREPARE name(args) AS statement` 参数化预编译。替代方案：无。
+- **PURGE**（p328）：扩展（MySQL无对应）— 支持 `PURGE TABLE [schema.]table_name`/`PURGE INDEX index_name`/`PURGE RECYCLEBIN`，从回收站清理表或索引并释放空间，或清理整个回收站。前提条件：须开启 GUC `enable_recyclebin` 启用回收站，对象未过 `recyclebin_retention_time` 保留时间。权限要求：PURGE TABLE 须为表所有者且拥有所在模式 USAGE 权限（三权分立关闭时系统管理员默认拥有）；PURGE INDEX 同理；PURGE RECYCLEBIN 普通用户仅能清理当前用户拥有的对象且须 USAGE 权限（系统管理员可清理所有）。不支持 MySQL 的 PURGE BINARY LOGS。替代方案：无。
 
 ### R（目录页码起点：p329）
-- REINDEX（p329）
-- RELEASE SAVEPOINT（p332）
-- RENAME TABLE（p333）
-- REPLACE（p334）
-- RESET（p337）
-- REVOKE（p338）
-- ROLLBACK（p340）
-- ROLLBACK TO SAVEPOINT（p341）
+- **REINDEX**（p329）：部分支持 — 支持 INDEX/TABLE/DATABASE/SYSTEM 及 `PARTITION partition_name` 形式，含 `FORCE`（手册明确为"无效选项，会被忽略"）。CONCURRENTLY 约束：不支持 REINDEX SYSTEM CONCURRENTLY、REINDEX INTERNAL TABLE CONCURRENTLY、REINDEX INVALID INDEX CONCURRENTLY；REINDEX CONCURRENTLY 不可在事务内执行；在线重建只支持 B-tree/UB-tree 索引且仅普通/GLOBAL/LOCAL 索引，不支持在线索引字段增删改、不支持 PCR ubtree 索引、不支持二级分区与 GSI；在线并行重建仅支持 Astore 及 Ustore 的普通/GLOBAL/LOCAL 索引。Astore 需两次全表扫描完成 build（第一次不阻塞读写，第二次合并变更），Ustore 一次全表扫描（并发 DML 数据写入 `index_oid_cctmp` 临时表，扫描后合并到 `_ccnew{n}` 后缀新索引并交换）。失败场景（手动取消/唯一键重复/资源不足/启动线程失败/锁超时）系统自动清理新索引；FATAL/PANIC/数据库宕机等无法自动清理时需手动 `DROP INDEX`/`DROP TABLE` 清理 `_ccnew` 临时索引。`REINDEX INDEX CONCURRENTLY` 对表加 4 级会话锁，可能与 CREATE INDEX CONCURRENTLY 死锁。`REINDEX DATABASE/SYSTEM` 不能在事务块中执行，且 name 必须与当前数据库名相同。若索引 `lpi_parallel_method=PARTITION` 且表 `parallel_workers>0`，不支持对该索引并行重建。替代方案：常规 REINDEX（非 CONCURRENTLY）可在事务外使用。
+- **RELEASE SAVEPOINT**（p332）：支持 — `RELEASE [SAVEPOINT] savepoint_name`，删除当前事务先前定义的保存点，并隐含删除该保存点之后建立的所有保存点；释放后无法再 ROLLBACK TO 该 savepoint。约束：不能 RELEASE 未定义的保存点（语法报错）；事务处于回滚状态时不能释放；多个同名保存点仅最近定义的被释放。需在事务内使用。
+- **RENAME TABLE**（p333）：支持 — `RENAME {TABLE|TABLES} table_name TO new_table_name [, ...]`，TABLE/TABLES 可互换与表个数无关，单/多表重命名本质等价 ALTER TABLE RENAME。文档未明确额外约束。
+- **REPLACE**（p334）：支持 — MySQL REPLACE 语义（主键/唯一键冲突先 DELETE 再 INSERT），支持 VALUES/VALUE、SELECT、SET 三种形式与 PARTITION 指定分区；返回格式 `REPLACE 0 X`，X 为删除与插入的操作数之和。约束：执行者需表 DELETE 与 INSERT 权限；REPLACE...SELECT 的 select_list 列数须与待插入字段数一致；不支持延迟生效（DEFERRABLE）的唯一约束或主键；表存在多个唯一约束时若插入数据违反多个唯一约束，会删除所有违反约束的数据（可能误删，需慎重）；多行与同一行冲突按执行顺序依次 REPLACE；SET col=col+1 中 col_name 长度不支持超过 1（即 `table_name.col_name` 形式 B.A/C.B.A 等不支持）；SET 语义：col 有默认值则=默认值+1，无默认值且无 NOT NULL 则=NULL，无默认值但有 NOT NULL 则按类型零值（int→0、char→空串、time→00:00:00、date→0000-00-00 等，date/timestamp/datetime 需宽松模式才能插入时间零值）；不支持密态表；不支持内存表；浮点型比较注意精度丢失。替代方案：无。
+- **RESET**（p337）：部分支持 — 当前版本不支持 `RESET configuration_parameter`，仅支持 `RESET ALL`；RESET ALL 事务性行为与 SET 相同（影响会被事务回滚撤销）；不能对 role 和 session authorization 恢复为缺省值。替代方案：单参数重置用 `SET config_parameter = DEFAULT`。
+- **REVOKE**（p338）：支持 — 支持表/列/序列（[LARGE] SEQUENCE，不区分是否 LARGE）/数据库/schema/角色 ADMIN/ANY 系列权限撤销，含 GRANT OPTION FOR、CASCADE|RESTRICT。约束：非对象所有者 REVOKE 时，无权限则命令立即失败，有部分权限则只撤销有授权选项的权限，无授权选项时 REVOKE ALL PRIVILEGES 发错误、其他形式发警告；`REVOKE ON DATABASE` 受 GUC `m_format_behavior_compat_options=grant_database_nomapping` 控制（开启时为数据库层级语义，未开启时映射为 REVOKE ON SCHEMA 且仅支持 SCHEMA 支持的选项）；权限项含 GaussDB 扩展（VACUUM/COMMENT/INDEX/ALTER/DROP/TEMPORARY 等，非 MySQL 细分权限语义）；ANY 权限系列（CREATE/ALTER/DROP/SELECT/INSERT/UPDATE/DELETE ANY TABLE/SEQUENCE/INDEX）为 GaussDB 扩展；`REVOKE ALL PRIVILEGES FROM role_name` 回收 sysadmin 权限；PUBLIC 为隐式所有角色组；多层成员关系获得的权限建议先 SET ROLE 成为目标角色再 REVOKE，否则可能误删或未删除。
+- **ROLLBACK**（p340）：支持 — `ROLLBACK [WORK|TRANSACTION]` 回滚当前事务并取消所有更新；不在事务内发出 ROLLBACK 不会报错但抛出 NOTICE。无特殊限制。
+- **ROLLBACK TO SAVEPOINT**（p341）：支持 — `ROLLBACK [WORK|TRANSACTION] TO [SAVEPOINT] savepoint_name`，回滚到命名保存点并隐含删除该保存点之后建立的所有保存点；保存点本身仍然有效，可再次回滚到该点（需另行 RELEASE SAVEPOINT 才删除）。约束：不能回滚到未定义的保存点（语法报错）。需在事务内、savepoint 存在后使用。
 
 ### S（目录页码起点：p341）
-- SAVEPOINT（p341）
-- SELECT（p343）
-- SELECT INTO（p363）
-- SET（p364）
-- SET ROLE（p367）
-- SET SESSION AUTHORIZATION（p368）
-- SET TRANSACTION（p369）
-- SHOW（p370）
-- START TRANSACTION（p381）
+- **SAVEPOINT**（p341）：支持 — `SAVEPOINT savepoint_name` 在当前事务里建立保存点。约束：保存点只能在一个事务块里建立，一个事务可定义多个保存点；节点故障或通信故障导致线程/进程退出引发的报错，以及 COPY FROM 操作中源数据与目标表表结构不一致导致的报错，均不能正常回滚到保存点之前，而是整个事务回滚；同名保存点不遵循 SQL 标准的"自动删除前面的"——M-Compatibility 保留旧的，回滚/释放时只用最近的，释放新的后旧的再次可访问。
+- **SELECT**（p343）：部分支持 — 覆盖 MySQL 大部分语法：WITH [RECURSIVE] CTE、STRAIGHT_JOIN、SQL_NO_CACHE、SQL_CALC_FOUND_ROWS、INTO OUTFILE/DUMPFILE、PARTITION/SUBPARTITION、FOR UPDATE/SHARE [NOWAIT|WAIT N|SKIP LOCKED]、LOCK IN SHARE MODE、FOR READ ONLY、GROUP BY WITH ROLLUP、WINDOW 窗口函数、UNION/EXCEPT [ALL|DISTINCT]、FETCH FIRST/NEXT、LIMIT/OFFSET、dual 虚拟表。权限：需表 SELECT 权限，FOR UPDATE/SHARE 另需 UPDATE 权限。约束：WHERE/HAVING/GROUP BY 中引用 SELECT 别名有限制——只能同一层引用、只能引用 targetlist 别名、只能后引用前、不能含 volatile 函数与 window function、不支持在 JOIN ON 条件中引用别名、targetlist 中多个同名别名报错；UNION 中 FOR UPDATE/FOR SHARE 不能在结果或输入中声明，UNION ALL 子查询保序受 GUC `enable_union_all_order` 控制（开启且主查询未排序时支持子查询保序，其他不支持）；EXCEPT 为 PG 语法（MySQL 原生无），EXCEPT 结果或输入不能指定 FOR UPDATE/FOR SHARE；ONLY_FULL_GROUP_BY 下非聚合列须与 GROUP BY 一致或为主键/唯一非空键或出现在 WHERE 等值常量中，LEFT JOIN 下 GROUP BY 可不含右连接表列、RIGHT JOIN 可不含左连接表列、INNER/CROSS/STRAIGHT_JOIN 含任一列即可；中文拼音排序需初始化时指定 gb18030/GBK 字符集并使用 gb18030_chinese_ci/gbk_chinese_ci 字符序；对 ustore 表查询只支持 FOR SHARE/FOR UPDATE/FOR READ ONLY/LOCK IN SHARE MODE；stream 子查询的 FOR UPDATE/SHARE 不支持加锁同一行被并发更新；SELECT FOR UPDATE/SHARE 不支持与 UNION/EXCEPT/DISTINCT/GROUP BY/HAVING 一起使用；LIMIT 不支持 ROWNUM 作为 count/offset；FETCH FIRST/NEXT 在 `m_format_dev_version='s1'+` 不支持。文档未明确约束：PROCEDURE ANALYSE 等 MySQL 子句文档未提及。
+- **SELECT INTO**（p363）：支持 — 建表并插入查询结果，`INTO [[GLOBAL|LOCAL][TEMPORARY]]TABLE new_table`，新表字段与 SELECT 输出同名同类型。约束：GLOBAL 创建全局临时表（元数据对所有会话可见、会话间数据隔离，ON COMMIT PRESERVE/DELETE ROWS 控制清空时机，缺省会话级，可指定非 pg_temp_ 开头 schema），LOCAL/未指定 GLOBAL 创建本地临时表（仅当前会话可见、会话结束自动删除，存放于 pg_temp_ 开头 schema，不建议手动删 pg_temp/pg_toast_temp 开头 schema）；ALTER/DROP 全局临时表和索引时若其他会话正在使用则禁止操作；全局临时表的 truncate/reindex/analyze 只对当前会话有效；不建议对临时表做 DDL。与 MySQL `SELECT ... INTO OUTFILE`（导出文件）语义不同——此处为建表语义。
+- **SET**（p364）：部分支持 — 支持 SET TIME ZONE、SET CURRENT_SCHEMA/SCHEMA、SET NAMES [COLLATE]、SET @var := expr / @var = expr、SET [SESSION|@@SESSION.|@@|LOCAL|@@LOCAL.] config_parameter、SET CHARSET/CHARACTER SET。约束：部分通过 SHOW ALL 查看的参数不能通过 SET 设置（如 max_datanodes）；GaussDB 仅支持通过运维平台下发全局参数，不支持 `@@global` 语法修改参数值（避免影响其他用户）；@var 命名仅由数字/字母/下划线/点/$ 组成，引号引用时可用其他字符；@var 仅存储数值/字符/二进制类型与 NULL（布尔/有符号整型/bit/year 转 int8，无符号整型转无符号 int8，float4/float8 转 float8，numeric 转 numeric，二进制转 longblob，year 外的时间类型与字符转 longtext）；prepare 语句不支持自定义用户变量；连续赋值只支持 `@v1:=@v2:=...:=expr` 与 `@v1=@v2:=...:=expr`（等号仅首位为赋值，其余位置为比较符）；非 SET 语句中不支持对用户变量赋值，只支持使用/查询；NAMES 暂不支持指定与数据库字符集不同的 charset_name；SESSION 为缺省值，事务中 SET 影响在回滚后消失、提交后持续到会话结束；SET LOCAL 仅当前事务有效。替代方案：无。
+- **SET ROLE**（p367）：支持 — `SET [SESSION|LOCAL] ROLE role_name PASSWORD 'password'`；`SET ROLE = DEFAULT` 重置。约束：当前会话用户必须是指定 rolename 角色的成员（系统管理员可选任何角色）；必须带 PASSWORD 且不支持直接使用密文密码；INHERITS 角色会自动拥有可 SET ROLE 角色的权限，SET ROLE 实际删除直接赋予会话用户的权限及所属角色权限、仅剩指定角色权限，NOINHERITS 则删除直接权限而获取指定角色权限。替代方案：无密码形式不可用。
+- **SET SESSION AUTHORIZATION**（p368）：支持 — `SET [SESSION|LOCAL] SESSION AUTHORIZATION role_name PASSWORD 'password'`；`SET SESSION_AUTHORIZATION = DEFAULT` 重置。约束：只有初始会话用户有系统管理员权限时才能改变会话用户标识符，否则仅接受被认证的用户名；必须带 PASSWORD 且不支持密文密码；同时改变会话用户标识和当前用户标识。与 SET ROLE 区别：改变的是会话标识而非仅当前角色。
+- **SET TRANSACTION**（p369）：支持 — `{SET [LOCAL|SESSION|GLOBAL] TRANSACTION}{ISOLATION LEVEL {READ COMMITTED|READ UNCOMMITTED|SERIALIZABLE|REPEATABLE READ}|{READ WRITE|READ ONLY}}`。约束：GLOBAL 设置当前数据库全局会话事务特性，重新连接后生效；开启 `m_format_dev_version='s2'` 后 SET TRANSACTION 默认设置下一个事务特性且不允许在事务内使用下一个事务特性（事务内使用报错 "Transaction characteristics can't be changed while a transaction is in progress"），隐式事务报错则继续保持下一个事务特性；事务中第一个数据修改语句（SELECT/INSERT/DELETE/UPDATE/COPY）执行后隔离级别不能再设置；READ UNCOMMITTED 行为等同 READ COMMITTED；SERIALIZABLE 功能不支持，等价于 REPEATABLE READ。
+- **SHOW**（p370）：部分支持 — 覆盖 configuration_parameter/TIME ZONE/TRANSACTION ISOLATION LEVEL/SESSION AUTHORIZATION/ALL、CHARACTER SET|CHARSET、COLLATION、[FULL] COLUMNS、CREATE DATABASE|SCHEMA|TABLE|VIEW、DATABASES|SCHEMAS、[STORAGE] ENGINES、INDEX|INDEXES|KEYS、[FULL] PROCESSLIST、[GLOBAL|SESSION] STATUS、[GLOBAL|SESSION] VARIABLES、[FULL] TABLES、TABLE STATUS。约束：显示数据库对象信息需相应权限（如 SHOW COLUMNS 需 schema USAGE + 表任意权限，仅显示有 SELECT/INSERT/UPDATE/REFERENCES/COMMENT 权限的列）；返回列结构与 MySQL 不完全一致——SHOW [FULL] COLUMNS 含 Collation/Privilege/Comment 列（仅 FULL），Key 列仅 PRI/UNI/MUL/NULL；SHOW INDEX 临时表须指明 db_name 为临时表所在 schema 否则提示不存在；无 SYSADMIN 权限时 SHOW PROCESSLIST 仅看到当前用户线程，未指定 FULL 时 Info 列仅前 100 字符；SHOW CREATE TABLE 在 `m_format_dev_version='s2'` 后结果集可能变化；SHOW CREATE VIEW 在 `enable_precision_decimal` 开启时不展示隐式类型转换信息。文档未明确约束：MySQL 的 SHOW PLUGINS/WARNINGS/ERRORS/BINARY LOGS 等子句文档未提及。
+- **START TRANSACTION**（p381）：支持 — `START TRANSACTION [{ISOLATION LEVEL ...|READ WRITE|READ ONLY|WITH CONSISTENT SNAPSHOT}[,...]]`；`BEGIN [WORK|TRANSACTION][...]` 为别名。约束：WITH CONSISTENT SNAPSHOT 仅在 REPEATABLE READ 下生效（开启事务即生成快照），其余隔离级别不生效并产生 WARNING（"WITH CONSISTENT SNAPSHOT was ignored..."）；关闭该参数时在 REPEATABLE READ 下事务中第一个数据修改语句（DML/DDL/DCL）执行后建立一致性读快照，支持多次设置；READ UNCOMMITTED 行为等同 READ COMMITTED；SERIALIZABLE 设置时等价于 REPEATABLE READ；事务中第一个数据修改语句执行后隔离级别不能再设置。替代方案：BEGIN。
 
 ### T（目录页码起点：p383）
-- TRUNCATE（p383）
+- **TRUNCATE**（p383）：部分支持 — `TRUNCATE [TABLE][ONLY] table_name [,...][CASCADE|RESTRICT][PURGE]`，含 `ALTER TABLE ... TRUNCATE PARTITION {ALL|partition_name[,...]|FOR(partition_value[,...])}[UPDATE GLOBAL INDEX]`。约束：ONLY 与 `*` 保留语法但功能不支持；CASCADE|RESTRICT 在 `m_format_dev_version='s1'+` 不支持（仅语法保留）；PURGE 默认将表数据放入回收站、PURGE 直接清理（需 `enable_recyclebin=on` 才有回收站语义）；外表被其他表外键引用时 truncate 会失败报错；PARTITION FOR 子句清空 partition_value 所在整个分区；不使用 UPDATE GLOBAL INDEX 时分区表所有全局索引将失效，使用则更新全局索引以保查询正确。无 WHERE 条件（与 DELETE 等价的全表清空，不支持 MySQL 风格的条件清空）。替代方案：条件清空用 DELETE。
 
 ### U（目录页码起点：p385）
-- UPDATE（p385）
-- USE（p391）
+- **UPDATE**（p385）：部分支持 — 支持 WITH [RECURSIVE] CTE、`/*+ plan_hint */`、IGNORE、[ONLY] table_name|subquery|view、partition_clause、table_list 多表、SET col={expr|DEFAULT}、WHERE、ORDER BY + LIMIT。权限：需表 UPDATE 权限，expression/condition 涉及的表需 SELECT 权限。约束：生成列不能直接写入（仅可指定 DEFAULT）；多表更新暂不支持对视图进行；STREAM 子查询的 UPDATE 不支持并发更新同一行；不支持通过 UPDATE 系统表修改数据库字符编码；IGNORE 将部分 ERROR 降级为 WARNING（破坏 NOT NULL/唯一键冲突/无对应分区/指定分区不匹配/子查询返回多行/sql_mode 宽松模式），升级观察期不支持 IGNORE；视图/子查询更新约束——仅直接引用基表用户列的列可更新、须至少含一个可更新列、顶层不可含 DISTINCT/GROUP BY/HAVING/LIMIT/OFFSET/UNION/EXCEPT/聚集/窗口/返回集合函数（array_agg/json_agg/generate_series 等）、多表连接视图一次只能更新一张基表且只能更新保留键表、不支持更新系统视图；`m_format_dev_version='s2'` 后指定别名则只能通过别名引用此表，单表多字段按从左到右顺序计算且支持同字段多次修改；ONLY 与 `*` 保留语法但功能不支持；目标表不能出现在 from_list（除非自连接以别名出现）。文档未明确约束：LOW_PRIORITY 等 MySQL 修饰词文档未提及。
+- **USE**（p391）：支持 — `USE schema_name` 切换当前模式，需 schema 的 USAGE 权限。约束：USE 切换的是 schema 而非 MySQL 的 database 概念；用户无对应 schema 的 USAGE 权限时会将当前模式置为空且不产生错误提示，可通过 `SELECT database()` 验证是否实际生效（无权限时返回 NULL）。替代方案：`SET CURRENT_SCHEMA = 'schema'`。
 
 ### V（目录页码起点：p392）
-- VACUUM（p392）
+- **VACUUM**（p392）：部分支持 — 支持 VACUUM、VACUUM ANALYZE、VACUUM FULL、FREEZE、VERBOSE，及 PARTITION/SUBPARTITION 指定分区；回收表或 B-Tree 索引中已 DELETE 行的存储空间。权限：表所有者或被授予 VACUUM 权限者，三权分立关闭时系统管理员默认有权限，数据库所有者可对库内非共享目录表 VACUUM（实际仅系统管理员能对整个数据库 VACUUM），跳过无权限表。约束：VACUUM 不能在事务块内执行；VACUUM FULL 通过重建表归还空间（需额外申请有效数据相当的存储空间，非段页式表归还操作系统、段页式表归还数据文件）、对表加排他锁阻塞 DML、不建议业务高峰期运行；未打开 `xc_maintenance_mode` 时 VACUUM FULL 跳过所有系统表；同时执行多个 VACUUM FULL 可能死锁；VACUUM/VACUUM FULL 根据 `vacuum_defer_cleanup_age` 延迟清理行存表记录（不立即清理刚删除元组）；执行 DELETE 后立即 VACUUM FULL 不回收空间，需执行 1000 个非 SELECT 事务或等待 1s 后再执行 1 个事务后再 VACUUM FULL 才回收；FULL 选项导致统计信息丢失（需加 ANALYZE 重新收集）；VACUUM ANALYZE 机制为依次执行 VACUUM 与 ANALYZE，column_name 错误时可能出现 VACUUM 成功但 ANALYZE 失败。MySQL 无 VACUUM 语句，替代方案：`OPTIMIZE TABLE`。
 

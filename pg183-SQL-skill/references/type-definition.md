@@ -429,3 +429,5 @@ CREATE CAST (text AS bytea) WITHOUT FUNCTION AS IMPLICIT;
 - table-definition.md (for column types)
 - object-definition.md (for functions used in types)
 - security-access.md (for type ownership privileges)
+- `../testing/domains/type-conversion.md` (implicit/assignment/explicit cast, preferred types, overload resolution)
+- `../testing/domains/datatypes.md` (type behavior equivalence classes)

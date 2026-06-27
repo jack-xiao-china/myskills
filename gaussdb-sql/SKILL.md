@@ -20,12 +20,12 @@ Comprehensive reference for GaussDB/openGauss SQL syntax. Provides quick lookup 
 
 | Category | Reference File | Use Case |
 |----------|---------------|----------|
-| Data Types | [data-types.md](data-types.md) | Column definition, type conversion |
-| DDL Syntax | [ddl-syntax.md](ddl-syntax.md) | CREATE/ALTER/DROP objects |
-| DML Syntax | [dml-syntax.md](dml-syntax.md) | INSERT/UPDATE/DELETE/SELECT |
-| Functions | [functions.md](functions.md) | Built-in functions, operators |
-| Stored Procedures | [stored-procedures.md](stored-procedures.md) | PL/pgSQL, packages, cursors |
-| Keywords | [keywords.md](keywords-ref.md) | Reserved words, identifier rules |
+| Data Types | [data-types.md](references/data-types.md) | Column definition, type conversion |
+| DDL Syntax | [ddl-syntax.md](references/ddl-syntax.md) | CREATE/ALTER/DROP objects |
+| DML Syntax | [dml-syntax.md](references/dml-syntax.md) | INSERT/UPDATE/DELETE/SELECT |
+| Functions | [functions.md](references/functions.md) | Built-in functions, operators |
+| Stored Procedures | [stored-procedures.md](references/stored-procedures.md) | PL/pgSQL, packages, cursors |
+| Keywords | [keywords.md](references/keywords-ref.md) | Reserved words, identifier rules |
 
 ## Syntax Format Notation
 
@@ -145,7 +145,7 @@ DELETE FROM test_table WHERE id = 1;
 - SELECT, SET, TABLE, THEN, UNION, UPDATE, VALUES
 - WHERE, WITH
 
-**See [keywords-ref.md](keywords-ref.md) for complete list.**
+**See [keywords-ref.md](references/keywords-ref.md) for complete list.**
 
 ## Common Tasks
 
@@ -165,7 +165,7 @@ DELETE FROM test_table WHERE id = 1;
 
 ### Task: Check Function Compatibility
 
-1. Look up function in [functions.md](functions.md)
+1. Look up function in [functions.md](references/functions.md)
 2. Check parameter types
 3. Verify return type
 4. Check for GaussDB-specific syntax differences
@@ -180,4 +180,20 @@ DELETE FROM test_table WHERE id = 1;
 
 - `mysql8-skill` - MySQL 8.4 syntax
 - `pg183-SQL-skill` - PostgreSQL 18.3 syntax
+
+## testing/ Directory (Test Design Knowledge Base)
+
+> Bridges syntax (`*.md` references) with test design. Start from `testing/scenario-generation-guide.md`.
+> GaussDB-A = PG-derived + Oracle extensions + distributed; pg183 playbook directly applies.
+
+- `testing/README.md` — Four-layer model overview & domain index
+- `testing/scenario-generation-guide.md` — Syntax×factor×EC combination methodology + correctness guardrails + GaussDB end-to-end examples
+- `testing/domains/` — 14 feature domains (storage-engine / distributed / oracle-compat / rls / masking / audit-policy / datatypes / indexing / query-optimization / mvcc-concurrency / type-conversion / ddl-dml-concurrency / data-integrity / crash-recovery)
+- `testing/factors/` — 24 cross-domain factors (21 adapted from pg183 + storage-engine / distribute-strategy / oracle-compat-level)
+- `testing/equivalence-classes/` — Dual system: `sqlstate-expectation` (GaussDB error, PG-derived) + `metamorphic-relations` (MR1–MR18, incl. GaussDB-specific MR17 distributed / MR18 Oracle-compat)
+- `testing/version-delta/gaussdb-changelog.md` — GaussDB feature/behavior changes → test focus
+- `testing/oracle-mapping.md` — GaussDB oracle × domain × factor matrix + dangerous combos
+- `testing/ec-generation-strategy.md` — EC→generator sampling (boundary±1/weighted/error-directed/special-value/MR-pair)
+- `testing/coverage-measurement.md` — Coverage measurement (7 dims incl. distributed + Oracle-compat + mutation score)
+- `testing/known-bugs.md` — 12 known GaussDB bug cases (regression seed bank)
 - `superpowers:gaussdb-m-compatibility` - GaussDB M-Compatibility mode

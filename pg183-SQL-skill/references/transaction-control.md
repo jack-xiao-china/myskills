@@ -14,17 +14,26 @@
 ABORT [ WORK | TRANSACTION ] [ AND [ NO ] CHAIN ]
 ```
 
-### Parameters
+### Key Parameters
 | Parameter | Description |
 |-----------|-------------|
 | `WORK` | Optional keyword, no effect |
 | `TRANSACTION` | Optional keyword, no effect |
-| `AND CHAIN` | Start new transaction with same characteristics |
-| `AND NO CHAIN` | No new transaction started (default) |
+| `AND CHAIN` | Start a new transaction immediately with the same characteristics (see SET TRANSACTION) as the just finished one |
+| `AND NO CHAIN` | No new transaction is started (default) |
 
-### Constraints
-- Issuing ABORT outside a transaction block emits a warning and has no effect
-- Cannot abort inside a subtransaction without proper savepoint handling
+### Key Constraints
+- ABORT is a PostgreSQL extension present for historical reasons; it is behaviorally identical to the standard SQL command `ROLLBACK`. Prefer `ROLLBACK` for standard-compliant code.
+- Not specified in the SQL standard; use `ROLLBACK` for portability.
+- Issuing ABORT outside a transaction block emits a warning and otherwise has no effect.
+- `AND CHAIN` outside a transaction block is an error.
+- Use `COMMIT` to successfully terminate a transaction; ABORT discards all updates made by the transaction.
+
+### Examples
+```sql
+-- Abort all changes in the current transaction
+ABORT;
+```
 
 ---
 
@@ -118,15 +127,34 @@ COMMIT PREPARED transaction_id
 
 ## END
 
-**Purpose**: Commit the current transaction (same as COMMIT)
+**Purpose**: Commit the current transaction (PostgreSQL extension, equivalent to COMMIT)
 
 ### Synopsis
 ```sql
 END [ WORK | TRANSACTION ] [ AND [ NO ] CHAIN ]
 ```
 
-### Notes
-- Same as COMMIT command
+### Key Parameters
+| Parameter | Description |
+|-----------|-------------|
+| `WORK` | Optional keyword, no effect |
+| `TRANSACTION` | Optional keyword, no effect |
+| `AND CHAIN` | Start a new transaction immediately with the same characteristics (see SET TRANSACTION) as the just finished one |
+| `AND NO CHAIN` | No new transaction is started (default) |
+
+### Key Constraints
+- END is a PostgreSQL extension that provides functionality equivalent to `COMMIT`, which is specified in the SQL standard. Prefer `COMMIT` for standard-compliant code.
+- Not specified in the SQL standard; provided as a convenience alias only.
+- All changes made by the transaction become visible to others and are guaranteed to be durable if a crash occurs.
+- Issuing END when not inside a transaction does no harm, but it will provoke a warning message.
+- `AND CHAIN` outside a transaction block is an error.
+- Use `ROLLBACK` to abort a transaction.
+
+### Examples
+```sql
+-- Commit the current transaction and make all changes permanent
+END;
+```
 
 ---
 
@@ -309,6 +337,58 @@ READ WRITE | READ ONLY
 ### Constraints
 - Must be first statement in transaction (before any queries)
 - SET SESSION CHARACTERISTICS sets defaults for future transactions
+
+---
+
+## SET CONSTRAINTS
+
+**Purpose**: Set constraint check timing for the current transaction
+
+### Synopsis
+```sql
+SET CONSTRAINTS { ALL | name [, ...] } { DEFERRED | IMMEDIATE }
+```
+
+### Key Parameters
+| Parameter | Description |
+|-----------|-------------|
+| `ALL` | Change the mode of all deferrable constraints in the current transaction |
+| `name` | Name of a specific deferrable constraint to change; may be schema-qualified. Multiple names allowed, comma-separated |
+| `DEFERRED` | Defer constraint checking until transaction commit |
+| `IMMEDIATE` | Check constraints at the end of each statement (default mode per constraint's initial characteristic) |
+
+### Key Constraints
+- Affects only the current transaction. Issuing `SET CONSTRAINTS` outside a transaction block emits a warning and otherwise has no effect.
+- Only affects constraints declared `DEFERRABLE INITIALLY DEFERRED` or `DEFERRABLE INITIALLY IMMEDIATE`. Constraints declared `NOT DEFERRABLE` are always `IMMEDIATE` and are not affected by this command.
+- When switching a constraint from `DEFERRED` to `IMMEDIATE`, the new mode takes effect retroactively: any outstanding data modifications that would have been checked at end-of-transaction are instead checked during execution of `SET CONSTRAINTS`. If any such constraint is violated, `SET CONSTRAINTS` fails (and does not change the constraint mode).
+- Currently only `UNIQUE`, `PRIMARY KEY`, `REFERENCES` (foreign key), and `EXCLUDE` constraints are affected. `NOT NULL` and `CHECK` constraints are always checked immediately on row insert/update, not at end of statement.
+- Non-deferrable uniqueness/exclusion constraints are also checked immediately, not at end of statement.
+- "Constraint triggers" (triggers declared as constraint triggers) fire at the same time the associated constraint should be checked, so their firing is also controlled by this setting.
+- Constraint names need not be unique within a schema (only per-table), so a non-qualified name may match multiple constraints; `SET CONSTRAINTS` then acts on all matches. For a non-schema-qualified name, once a match is found in some schema in the search path, schemas appearing later in the path are not searched.
+- Must be used inside a transaction block to have any effect. Pair with savepoints for fine-grained control of constraint-check timing within subtransactions — see `testing/mvcc-concurrency.md` for savepoint/constraint-timing interaction scenarios.
+- Compatibility: complies with the SQL standard, except that in PostgreSQL it does not apply to `NOT NULL`/`CHECK` constraints, and PostgreSQL checks non-deferrable uniqueness constraints immediately rather than at end of statement.
+
+### Examples
+```sql
+-- Defer all deferrable constraints until commit
+BEGIN;
+SET CONSTRAINTS ALL DEFERRED;
+INSERT INTO orders (id, customer_id) VALUES (1, 100);
+-- FK to customers checked at commit, not here
+INSERT INTO customers (id) VALUES (100);
+COMMIT;
+
+-- Force immediate check of a specific constraint mid-transaction
+BEGIN;
+SET CONSTRAINTS ALL DEFERRED;
+INSERT INTO child (parent_id) VALUES (7);
+-- Force check now; raises if parent row 7 missing
+SET CONSTRAINTS child_parent_fk IMMEDIATE;
+COMMIT;
+
+-- Schema-qualified constraint name
+SET CONSTRAINTS myschema.orders_customer_fk IMMEDIATE;
+```
 
 ---
 

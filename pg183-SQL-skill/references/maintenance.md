@@ -202,6 +202,57 @@ CHECKPOINT
 
 ---
 
+## LOCK
+
+**Purpose**: Lock a table
+
+### Synopsis
+```sql
+LOCK [ TABLE ] [ ONLY ] name [ * ] [, ...] [ IN lockmode MODE ] [ NOWAIT ]
+
+where lockmode is one of:
+    ACCESS SHARE | ROW SHARE | ROW EXCLUSIVE | SHARE UPDATE EXCLUSIVE
+    | SHARE | SHARE ROW EXCLUSIVE | EXCLUSIVE | ACCESS EXCLUSIVE
+```
+
+### Parameters
+| Parameter | Description |
+|-----------|-------------|
+| `TABLE` | Optional keyword |
+| `ONLY` | Lock only the named table, not its children/partitions |
+| `name` | Name (optionally schema-qualified) of an existing table to lock |
+| `*` | Explicitly include descendant tables (default when `ONLY` is omitted) |
+| `lockmode` | Lock mode (see table below); defaults to `ACCESS EXCLUSIVE` if omitted |
+| `NOWAIT` | Abort the transaction with an error if the lock cannot be acquired immediately |
+
+### Lock Modes
+| Mode | Typical Auto-Acquire | Conflicts With |
+|------|----------------------|----------------|
+| `ACCESS SHARE` | `SELECT` | `ACCESS EXCLUSIVE` |
+| `ROW SHARE` | `SELECT FOR UPDATE/SHARE` | `EXCLUSIVE`, `ACCESS EXCLUSIVE` |
+| `ROW EXCLUSIVE` | `INSERT`/`UPDATE`/`DELETE` | `SHARE`, `SHARE ROW EXCLUSIVE`, `EXCLUSIVE`, `ACCESS EXCLUSIVE` |
+| `SHARE UPDATE EXCLUSIVE` | `VACUUM` (non-FULL), `ANALYZE` | `ROW EXCLUSIVE`, `SHARE UPDATE EXCLUSIVE`, `SHARE`, `SHARE ROW EXCLUSIVE`, `EXCLUSIVE`, `ACCESS EXCLUSIVE` |
+| `SHARE` | `CREATE INDEX` | `ROW EXCLUSIVE`, `SHARE UPDATE EXCLUSIVE`, `SHARE ROW EXCLUSIVE`, `EXCLUSIVE`, `ACCESS EXCLUSIVE` |
+| `SHARE ROW EXCLUSIVE` | — (not auto-acquired) | `ROW EXCLUSIVE`, `SHARE UPDATE EXCLUSIVE`, `SHARE`, `SHARE ROW EXCLUSIVE`, `EXCLUSIVE`, `ACCESS EXCLUSIVE` |
+| `EXCLUSIVE` | — (not auto-acquired) | `ROW SHARE`, `ROW EXCLUSIVE`, `SHARE UPDATE EXCLUSIVE`, `SHARE`, `SHARE ROW EXCLUSIVE`, `EXCLUSIVE`, `ACCESS EXCLUSIVE` |
+| `ACCESS EXCLUSIVE` | `ALTER TABLE`, `DROP TABLE`, `TRUNCATE`, `VACUUM FULL`, `CLUSTER` | All modes |
+
+### Key Constraints
+- Obtains a **table-level lock**; once acquired, the lock is held for the remainder of the current transaction. There is no `UNLOCK TABLE` — locks are always released at transaction end
+- `LOCK TABLE` is **useless outside a transaction block** (the lock would be released at statement end); PostgreSQL raises an error if `LOCK` is used outside a transaction block. Use `BEGIN`/`COMMIT` (or `ROLLBACK`) to define a transaction block
+- PostgreSQL automatically acquires the **least restrictive** lock mode possible for commands that reference tables. `LOCK TABLE` is only for cases requiring more restrictive locking than the default
+- If no `lockmode` is specified, **`ACCESS EXCLUSIVE`** (the most restrictive mode) is used — specify the mode explicitly to avoid blocking all concurrent access unnecessarily
+- `NOWAIT`: if the specified lock(s) cannot be acquired immediately without waiting, the transaction is aborted (contrasts with the default behavior of waiting for conflicting locks to release)
+- Locking a view recursively locks all relations appearing in the view definition query with the same lock mode
+- Privilege rules for the lockmode: `MAINTAIN`/`UPDATE`/`DELETE`/`TRUNCATE` → any mode permitted; `INSERT` → `ROW EXCLUSIVE` (or a less-conflicting mode); `SELECT` → `ACCESS SHARE` only. For `security_invoker` views, the user performing the lock (not the view owner) must hold the relevant privileges on the underlying base relations
+- **Avoid `LOCK` in ordinary application code** — normal DML acquires the correct locks automatically within the transaction. Reserve `LOCK TABLE` for explicit concurrency-control patterns (e.g., ensuring a stable snapshot for the duration of the transaction at `READ COMMITTED`, or serializing a class of transactions via `SHARE ROW EXCLUSIVE`)
+- **Deadlock avoidance**: acquire locks on the same objects in the same order across transactions; when multiple lock modes are involved for a single object, acquire the most restrictive mode first. Classic pitfall: two transactions each take `SHARE` then try to acquire `ROW EXCLUSIVE` to update → deadlock (a transaction's own locks never conflict, but the other transaction's `SHARE` blocks the `ROW EXCLUSIVE`)
+- The `ROW`-prefixed mode names are misnomers for `LOCK TABLE` (it deals only with table-level locks); they indicate the user's intention to acquire row-level locks within the locked table and differ only in which modes conflict with which
+- No `LOCK TABLE` in the SQL standard (which uses `SET TRANSACTION` to specify concurrency levels). Compatible with Oracle except for `ACCESS SHARE`, `ACCESS EXCLUSIVE`, and `SHARE UPDATE EXCLUSIVE` lock modes
+- See `testing/domains/mvcc-concurrency.md` for the full lock-mode conflict matrix and the MVCC / deadlock test factor model
+
+---
+
 ## Examples
 
 ### ANALYZE Examples
@@ -279,6 +330,29 @@ CLUSTER employees;
 CLUSTER;
 ```
 
+### LOCK Examples
+```sql
+-- Obtain SHARE lock on a primary-key table before inserting into a foreign-key table
+BEGIN WORK;
+LOCK TABLE films IN SHARE MODE;
+SELECT id FROM films
+    WHERE name = 'Star Wars: Episode I - The Phantom Menace';
+-- Do ROLLBACK if record was not returned
+INSERT INTO films_user_comments VALUES (_id_, 'GREAT! I was waiting for it for so long!');
+COMMIT WORK;
+
+-- SHARE ROW EXCLUSIVE lock on a primary-key table before a delete operation
+BEGIN WORK;
+LOCK TABLE films IN SHARE ROW EXCLUSIVE MODE;
+DELETE FROM films_user_comments WHERE id IN
+    (SELECT id FROM films WHERE rating < 5);
+DELETE FROM films WHERE rating < 5;
+COMMIT WORK;
+
+-- Do not wait if the lock cannot be acquired immediately
+LOCK TABLE my_table IN SHARE MODE NOWAIT;
+```
+
 ---
 
 ## Key Limits and Constraints Summary
@@ -293,6 +367,7 @@ CLUSTER;
 | REINDEX SYSTEM | No CONCURRENTLY support |
 | CLUSTER | Access Exclusive lock, cannot run in transaction block |
 | CHECKPOINT | Superuser only |
+| LOCK | Useless outside a transaction block; default mode is ACCESS EXCLUSIVE |
 
 ### Buffer Limits
 | Parameter | Min | Max |
@@ -317,3 +392,4 @@ CLUSTER;
 
 - table-definition.md (for storage parameters)
 - transaction-control.md (for transaction handling)
+- testing/domains/mvcc-concurrency.md (for lock-mode conflict matrix and MVCC/deadlock test factors)

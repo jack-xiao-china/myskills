@@ -259,4 +259,6 @@ REINDEX DATABASE my_database;
 ## See Also
 
 - table-definition.md (for CREATE TABLE constraints)
-- SELECT-syntax.md (for index usage in queries)
+- select-syntax.md (for index usage in queries)
+- `../testing/domains/indexing.md` (access-method × factor × equivalence class, CONCURRENTLY failure)
+- `../testing/factors/access-method.md` (btree/hash/gist/gin/brin/spgist cross-domain)

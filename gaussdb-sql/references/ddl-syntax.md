@@ -87,7 +87,8 @@ CREATE TABLE [ IF NOT EXISTS ] table_name (
 )
 [ WITH ( storage_parameter [=] value [, ... ] ) ]
 [ ON COMMIT { PRESERVE ROWS | DELETE ROWS | DROP } ]
-[ TABLESPACE tablespace_name ];
+[ TABLESPACE tablespace_name ]
+[ DISTRIBUTE BY { HASH ( column_name [, ... ] ) | ROUNDROBIN | REPLICATION | RANGE ( column_name [, ... ] ) | LIST ( column_name [, ... ] ) } [ NODES ( node_name [, ... ] ) ] ];
 
 -- Column constraints
 [ CONSTRAINT constraint_name ]
